@@ -89,7 +89,7 @@ class Solution {
                             result = s.substring(start, i + 1);
                             resultLength = i - start + 1;
                         }
-
+                        // Shrink the window from the left and update the frequency array and set.
                         int index = s.charAt(start) - 'A';
                         if (set1.contains(index)) {
                             num2[index]--;
