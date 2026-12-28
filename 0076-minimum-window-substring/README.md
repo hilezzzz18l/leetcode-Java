@@ -1,65 +1,169 @@
-# 76. Minimum Window Substring
+# Intuition
 
-[LeetCode problem](https://leetcode.com/problems/minimum-window-substring/) · Hard · Java · Sliding Window
+My first thought was to use a sliding window to find the shortest substring containing all the characters of `t`.
 
-## Intuition
+The main challenge is handling duplicate characters.
 
-If `t = "AABC"`, the window `"ABC"` contains every distinct letter we need, but it is still missing one `A`. This gives us two checks. A pair of sets tells us when every required letter is present. Two frequency arrays tell us whether we have enough copies of each letter.
+For example, if `t = "AABC"`, a window containing `"ABC"` has all the distinct target characters, but it still needs one more `A`.
 
-The tricky part is deciding when to stop shrinking. A window that is longer than the best one so far can still contain a shorter answer. I keep moving the left boundary until the window loses a required copy.
+Therefore, I divided the validation process into two steps:
 
-## Approach
+- Use two HashSets to check whether all distinct target characters are present.
+- Use two frequency arrays to check whether each character appears enough times.
 
-1. Count the letters of `t` in `num1` and store their distinct indices in `set1`. Move `start` past any leading letters that do not occur in `t`.
-2. Expand the window by moving `i` to the right. For each target letter, increment its count in `num2` and add its index to `set2`.
-3. Since `set2` only contains indices from `set1`, equal set sizes mean every required letter is present. Check that `num2[j] >= num1[j]` for every index.
-4. While the window is valid, save it if it is at least as short as the best one so far. Then remove the leftmost letter, deleting its index from `set2` if its count reaches zero. Skip any letters that do not occur in `t` and check the counts again.
+Once the window satisfies both conditions, we can shrink it from the left to find the minimum valid window.
 
-### Why check again after each removal?
+# Approach
 
-For `s = "AAABC"` and `t = "AABC"`, the first valid window ends at index 4.
+### 1. Initialize the data structures
 
-| Window | Copies of A | Action |
-| --- | ---: | --- |
-| `AAABC` | 3 | Save length 5, then remove one A. |
-| `AABC` | 2 | Save length 4, then remove one A. |
-| `ABC` | 1 | Stop shrinking. One A is missing. |
+- `num1` stores the required frequency of each character in `t`.
+- `num2` stores the frequency of target characters in the current window.
+- `set1` stores all distinct characters in `t`.
+- `set2` stores all distinct target characters currently present in the window.
+- `start` represents the left boundary of the sliding window.
+- `i` represents the right boundary.
 
-When the count drops to exactly two, the window still covers the target. Skipping that window would miss the answer.
+### 2. Initialize the left boundary
 
-For each right endpoint, once a required letter is missing, moving the left boundary farther right cannot restore it. We can safely expand again. Any earlier start we already discarded belonged to a valid window with an earlier endpoint, so keeping that start could only give us a longer window.
+Move `start` forward until we encounter a character that exists in `t`.
 
-## Complexity
+This allows us to skip unnecessary leading characters.
 
-Let `n = s.length()` and `m = t.length()`.
+### 3. Expand the window
 
-- **Time** — The window scan takes O(n + m). Each pointer moves forward at most n times, and each frequency check examines at most 128 entries. In Java 17, saving a substring can copy its characters. If L is the total number of characters copied, this implementation takes O(n + m + L) time, or **O(m + n²)** in the worst case. For example, a long run of A's followed by B with `t = "AB"` produces successively shorter matches.
-- **Space** — The two arrays and sets use O(1) space for the fixed alphabet. The candidate strings can occupy O(n) live space.
+Move the right pointer `i` forward.
 
-Storing only the best start and length during the scan and calling `substring` once at the end would give O(n + m) total time.
+If the current character exists in `set1`, add it to `set2` and increase its frequency in `num2`.
 
-## Code
+### 4. Check whether the window is valid
+
+Since we only add target characters to `set2`, the following condition guarantees that all distinct target characters are present.
 
 ```java
-import java.util.HashSet;
-import java.util.Set;
+set1.size() == set2.size()
+```
 
+However, duplicate characters still need to be checked.
+
+We iterate through the frequency arrays to verify that:
+
+```java
+num2[j] >= num1[j]
+```
+
+If this condition holds for every character, the current window is valid.
+
+### 5. Shrink the window
+
+While the current window is valid:
+
+- Update the minimum window if the current window is shorter than or equal to the previous result.
+- Remove the leftmost character from the window.
+- Decrease its frequency in `num2`.
+- Remove it from `set2` if its frequency becomes zero.
+- Move the left pointer forward.
+- Skip characters that do not exist in `t`.
+
+Repeat this process until the window becomes invalid.
+
+Then continue expanding the window.
+
+# Example Walkthrough
+
+```text
+s = "AAABC"
+t = "AABC"
+```
+
+The required frequencies are:
+
+| Character | Required Frequency |
+|-----------|--------------------|
+| A | 2 |
+| B | 1 |
+| C | 1 |
+
+### Expanding the window
+
+| Window | A | B | C | Valid |
+|--------|---|---|---|-------|
+| A | 1 | 0 | 0 | No |
+| AA | 2 | 0 | 0 | No |
+| AAA | 3 | 0 | 0 | No |
+| AAAB | 3 | 1 | 0 | No |
+| AAABC | 3 | 1 | 1 | Yes |
+
+The first valid window is `"AAABC"` with a length of 5.
+
+### Shrinking the window
+
+| Window | A | B | C | Valid | Minimum Length |
+|--------|---|---|---|-------|----------------|
+| AAABC | 3 | 1 | 1 | Yes | 5 |
+| AABC | 2 | 1 | 1 | Yes | 4 |
+| ABC | 1 | 1 | 1 | No | 4 |
+
+After removing the first `A`, the window is still valid.
+
+After removing the second `A`, the window becomes invalid because we need at least two occurrences of `A`.
+
+The final answer is:
+
+```text
+"AABC"
+```
+
+### Key Observation
+
+Even if the current valid window is longer than the previously recorded minimum window, we should continue shrinking it.
+
+A longer valid window may still contain a shorter valid substring.
+
+# Complexity
+
+Let `n` be the length of `s` and `m` be the length of `t`.
+
+- Time complexity:
+
+The sliding window traversal takes $$O(n + m)$$ because both pointers only move forward, and the frequency array has a fixed size of 128.
+
+However, Java's `substring()` method may copy characters each time a new result is recorded.
+
+Therefore, the overall worst-case time complexity of this implementation is $$O(n^2 + m)$$.
+
+This can be optimized to $$O(n + m)$$ by storing only the starting index and minimum length, then calling `substring()` once at the end.
+
+- Space complexity:
+
+$$O(1)$$ auxiliary space for the frequency arrays and HashSets because the character set is fixed.
+
+The candidate substring may require an additional $$O(n)$$ space.
+
+# Code
+
+```java []
 class Solution {
     public String minWindow(String s, String t) {
         if (t.length() > s.length()) return "";
 
         int[] num1 = new int[128];
         int[] num2 = new int[128];
+
         Set<Integer> set1 = new HashSet<>();
         Set<Integer> set2 = new HashSet<>();
 
+        // Store the required frequencies and distinct target characters.
         for (int i = 0; i < t.length(); i++) {
             num1[t.charAt(i) - 'A']++;
             set1.add(t.charAt(i) - 'A');
         }
 
         int start = 0;
-        while (start < s.length() && num1[s.charAt(start) - 'A'] <= 0) {
+
+        // Skip leading characters that do not exist in t.
+        while (start < s.length()
+                && num1[s.charAt(start) - 'A'] <= 0) {
             start++;
         }
 
@@ -67,15 +171,20 @@ class Solution {
         int resultLength = Integer.MAX_VALUE;
 
         for (int i = 0; i < s.length(); i++) {
+
+            // Expand the window and update character frequencies.
             if (set1.contains(s.charAt(i) - 'A')) {
                 set2.add(s.charAt(i) - 'A');
                 num2[s.charAt(i) - 'A']++;
             }
 
-            // All distinct target letters must be present before we check counts.
+            // Check whether all distinct target characters are present.
             if (set1.size() == set2.size()) {
                 boolean find = true;
+
                 while (find) {
+
+                    // Check whether each character appears enough times.
                     for (int j = 0; j < 128; j++) {
                         if (num1[j] > num2[j]) {
                             find = false;
@@ -84,29 +193,38 @@ class Solution {
                     }
 
                     if (find) {
-                        // Record this window before removing its leftmost letter.
+
+                        // Update the minimum valid window.
                         if (resultLength >= i - start + 1) {
                             result = s.substring(start, i + 1);
                             resultLength = i - start + 1;
                         }
-                        // Shrink the window from the left and update the frequency array and set.
+
+                        // Remove the leftmost character and update its frequency.
                         int index = s.charAt(start) - 'A';
+
                         if (set1.contains(index)) {
                             num2[index]--;
+
+                            // Remove the character if it no longer exists
+                            // in the current window.
                             if (num2[index] == 0) {
                                 set2.remove(index);
                             }
                         }
+
                         start++;
 
-                        // Skip only letters that never appear in t.
-                        while (start < i && num1[s.charAt(start) - 'A'] == 0) {
+                        // Skip characters that do not exist in t.
+                        while (start < i &&
+                               num1[s.charAt(start) - 'A'] == 0) {
                             start++;
                         }
                     }
                 }
             }
         }
+
         return result;
     }
 }
